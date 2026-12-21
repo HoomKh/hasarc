@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HASARC · model viewer</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0b0b;color:#ece8e0;font:12px/1.4 ui-monospace,Menlo,monospace}
+  canvas{display:block}
+  #info{position:fixed;left:12px;top:10px;max-height:95vh;overflow:auto;white-space:pre;opacity:.85;pointer-events:none}
+</style>
+<script type="importmap">
+{"imports":{"three":"../vendor/three-0.170.0/build/three.module.js",
+"three/addons/":"../vendor/three-0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="info">loading…</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const q = new URLSearchParams(location.search);
+const file = q.get('f') || '../../assets/3d/golestan_full.glb';
+const view = q.get('view') || 'three';
+const hide = (q.get('hide') || '').split(',').filter(Boolean);
+const mode = q.get('mode') || 'clay'; // clay | color
+// clean = inside a project page: the page gets the loading progress and 'ready' (it shows a still of this
+// same view until then), and the canvas is not kept for read-back
+const embed = q.has('clean');
+const post = (m) => { if (embed && parent !== window) parent.postMessage({ viewer: m }, location.origin); };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !embed });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;       // the sun and the model never move: the shadow map is drawn once
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+if (q.has('debug')) window.__viewer = { renderer };
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0b0b);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.5;
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+// drawn only when something changed (orbit, damping, resize): an idle model costs nothing, also behind a closed page
+let dirty = 0;
+const draw = () => { dirty = 2; };
+controls.addEventListener('change', draw);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 0.6));
+const sun = new THREE.DirectionalLight(0xfff4e6, 2.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target);
+
+const info = document.getElementById('info');
+if (q.has('clean')) info.style.display = 'none';
+new GLTFLoader().load(file, async (g) => {
+  const root = g.scene;
+  const layers = {};
+  let tris = 0;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const layer = o.name.split('|')[0];
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    o.castShadow = o.receiveShadow = true;
+    const n = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3;
+    tris += n;
+    layers[layer] = (layers[layer] || 0) + n;
+    if (hide.some((h) => layer === h || (h.endsWith('*') && layer.startsWith(h.slice(0, -1))))) o.visible = false;
+    if (mode === 'clay') {
+      const src = o.material;
+      const glass = src.transparent || /glass|shishe|window|mirror/i.test(o.name);
+      o.material = new THREE.MeshStandardMaterial({
+        color: glass ? 0x9fb3c0 : 0xe9e5dc, roughness: glass ? 0.1 : 0.85,
+        metalness: 0, transparent: glass, opacity: glass ? 0.35 : 1, side: THREE.DoubleSide,
+      });
+    } else {
+      o.material.side = THREE.DoubleSide;
+    }
+  });
+  scene.add(root);
+  root.updateMatrixWorld(true);
+  // frame the building: skip context and flat site layers (asphalt, beach, paving) when possible
+  const box = new THREE.Box3(), all = new THREE.Box3(), tmp = new THREE.Box3();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.visible) return;
+    tmp.setFromObject(o); all.union(tmp);
+    if (!o.name.startsWith('ctx_') && tmp.max.y - tmp.min.y > 0.3) box.union(tmp);
+  });
+  if (box.isEmpty()) box.copy(all);
+  const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const R = size.length() * 0.62;
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(R * 20, R * 20),
+    new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = box.min.y - 0.02; ground.receiveShadow = true;
+  scene.add(ground);
+
+  sun.position.set(c.x + R, c.y + R * 1.6, c.z + R * 0.8);
+  sun.target.position.copy(c);
+  const s = sun.shadow.camera; s.left = s.bottom = -R; s.right = s.top = R; s.near = 0.1; s.far = R * 6; s.updateProjectionMatrix();
+
+  const dirs = { front: [0, 0.15, 1], back: [0, 0.15, -1], left: [-1, 0.15, 0], right: [1, 0.15, 0],
+    top: [0, 1, 0.001], three: [0.85, 0.45, 1], axo: [1, 0.9, 1], street: [0.5, 0.05, 1] };
+  const d = new THREE.Vector3(...(dirs[view] || dirs.three)).normalize();
+  const dist = R / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (q.get('zoom') ? 1 / parseFloat(q.get('zoom')) : 1);
+  camera.position.copy(c).addScaledVector(d, dist);
+  camera.near = dist / 100; camera.far = dist * 20; camera.updateProjectionMatrix();
+  controls.target.copy(c);
+
+  info.textContent = `${file.split('/').pop()}  ·  ${Math.round(tris).toLocaleString()} tris  ·  size ${size.x.toFixed(1)} × ${size.z.toFixed(1)} × ${size.y.toFixed(1)} m\n\n` +
+    Object.entries(layers).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${hide.includes(k) ? '–' : '·'} ${k.padEnd(16)} ${Math.round(v).toLocaleString()}`).join('\n');
+  renderer.shadowMap.needsUpdate = true;
+  // compile every program before the first draw, off the main thread where the driver really compiles in
+  // parallel (KHR_parallel_shader_compile; this desk's Linux/ANGLE-GL driver still compiles at first use), the
+  // shadow pass's depth program too: one shared depth material, compiled against a render target as the
+  // shadow pass draws it (otherwise its compile blocks the first frame — and the page around this frame)
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  let first = null;
+  root.traverse((o) => { if (o.isMesh) { o.customDepthMaterial = depthMat; first ??= o; } });
+  try {
+    const rt = new THREE.WebGLRenderTarget(1, 1), probe = new THREE.Scene(), m = new THREE.Mesh(first.geometry, depthMat);
+    m.castShadow = m.receiveShadow = true; probe.add(m);
+    renderer.setRenderTarget(rt);
+    const depthReady = renderer.compileAsync(probe, sun.shadow.camera, scene);
+    renderer.setRenderTarget(null);
+    await Promise.all([depthReady, renderer.compileAsync(scene, camera)]);
+    rt.dispose();
+  } catch (e) { renderer.setRenderTarget(null); /* compiled on the first draw instead */ }
+  draw();
+  requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = true; post('ready'); }));
+}, (e) => { if (e.lengthComputable && e.total) post(e.loaded / e.total); },
+(e) => { info.textContent = 'error: ' + e; post('error'); });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  draw();
+});
+renderer.setAnimationLoop(() => {
+  controls.update();
+  if (dirty > 0) { dirty--; renderer.render(scene, camera); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<meta name="color-scheme" content="dark">
+<title>HASARC — Drawn in Iran. Built for the World.</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%230b0b0b%22/%3E%3Cpath d=%22M8 6v20M8 16h9M17 6v20%22 stroke=%22%23ece8e0%22 stroke-width=%222.4%22 fill=%22none%22/%3E%3Cpath d=%22M20 26l4-20 4 20%22 stroke=%22%23b5472d%22 stroke-width=%222.4%22 fill=%22none%22/%3E%3C/svg%3E">
+<meta name="description" content="HASARC is an architecture studio of Iranian architects designing for clients around the world.">
+<!-- fonts do not block the first paint (the loader covers the swap; the layout is re-measured when they arrive) -->
+<link rel="preload" as="style" href="vendor/fonts/fonts.css?v=e6e776b5" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="vendor/fonts/fonts.css?v=e6e776b5"></noscript>
+<link rel="stylesheet" href="css/main.css?v=6a872bc3">
+<script type="importmap">
+{"imports":{"three":"./vendor/three-0.170.0/build/three.module.js",
+"three/addons/":"./vendor/three-0.170.0/examples/jsm/"}}
+</script>
+<!-- three.js, Lenis and the fonts are served from site/vendor (no other host). The whole module graph is fetched at once (it was a chain: main → hero → three → addons → their imports) -->
+<link rel="modulepreload" href="vendor/three-0.170.0/build/three.module.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/postprocessing/GTAOPass.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/GTAOShader.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/PoissonDenoiseShader.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/math/SimplexNoise.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/OutputShader.js">
+<link rel="modulepreload" href="js/main.js?v=36750c0a">
+<link rel="modulepreload" href="js/hero.js?v=586e10ae">
+<link rel="modulepreload" href="js/plan.js?v=6b01c9b3">
+<link rel="modulepreload" href="js/book.js?v=d3143694">
+<link rel="modulepreload" href="js/light.js?v=986758dd">
+<!-- the hero model (the long pole) starts downloading now, not after the scripts -->
+<script>(function(){var V={"daryakenar-hotel":"f32c4255","golestan-office":"14d32ffc","parastar-tower":"4ffc64e7"};var m=new URLSearchParams(location.search).get('m');if(!V[m])m='parastar-tower';var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href='media/hero/'+m+'/hero.glb?v='+V[m];document.head.appendChild(l)})()</script>
+<script defer src="vendor/lenis-1.1.13/lenis.min.js"></script>
+<script defer src="data.js?v=397bbf81"></script>
+</head>
+<body class="is-loading">
+
+<!-- ================= A-00 PRELOADER ================= -->
+<div id="loader" aria-hidden="true">
+  <svg class="loader-mark" viewBox="0 0 460 120" fill="none">
+    <path class="ln" d="M10 110 V10 M10 60 H70 M70 10 V110 M100 110 L130 10 L160 110 M112 70 H148 M230 22 C220 8 180 8 180 32 C180 58 232 56 232 84 C232 112 188 112 178 96"/>
+    <path class="ln red" d="M250 110 L280 10 L310 110 M262 70 H298 M330 110 V10 H350 C372 10 372 52 350 52 H330 M350 52 L372 110 M450 28 C438 6 394 6 394 60 C394 114 438 114 450 92"/>
+  </svg>
+  <div class="loader-meta mono"><span data-i18n="loading">LOADING MODEL</span><span id="loaderPct">000</span></div>
+  <div class="loader-coords mono">35.69°N 51.39°E — <span data-i18n="world">THE WORLD</span></div>
+</div>
+
+<!-- ================= CHROME ================= -->
+<div class="grid-overlay" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+<div id="cursor" aria-hidden="true"><span class="ch-x"></span><span class="ch-y"></span><span class="ch-read mono" id="cursorRead">X 0000 · Y 0000</span></div>
+
+<div class="scrim" aria-hidden="true"></div>
+<header class="topbar">
+  <a href="#top" class="wordmark"><b>HAS</b>ARC<sup>®</sup></a>
+  <div class="sheet mono"><span data-i18n="sheet">SHEET</span> <span id="sheetNo">A-01</span> · <span id="sheetName">BUILD</span></div>
+  <nav class="nav">
+    <a href="#work" data-i18n="nav_work">Work</a>
+    <a href="#/works" data-i18n="nav_cat">Catalogue</a>
+    <a href="#index" data-i18n="nav_index">Index</a>
+    <a href="#team" data-i18n="nav_team">Team</a>
+    <a href="#studio" data-i18n="nav_studio">Studio</a>
+    <a href="#contact" class="nav-cta" data-i18n="nav_contact">Start a project</a>
+    <button id="langBtn" class="lang mono" aria-label="Language"><span class="en">EN</span> / <span class="fa">فا</span></button>
+    <button id="menuBtn" class="menu-btn mono" type="button" aria-expanded="false" aria-controls="menu"><i></i><span data-i18n="menu">Menu</span></button>
+  </nav>
+</header>
+
+<!-- ================= MENU (phones, tablets): the sheet index ================= -->
+<div id="menu" class="menu" aria-hidden="true" data-lenis-prevent>
+  <div class="menu-top"><a href="#top" class="wordmark" data-menu-go><b>HAS</b>ARC<sup>®</sup></a><button class="menu-x mono" id="menuX" type="button">✕ <span data-i18n="close">CLOSE</span></button></div>
+  <div class="menu-k mono"><span data-i18n="menu_k">SHEET INDEX</span><span>A-01 — A-10</span></div>
+  <ol class="menu-list" id="menuList"></ol>
+  <div class="menu-foot">
+    <a href="#/works" class="menu-cat" data-menu-go><span data-i18n="nav_cat_full">Catalogue of works</span><b class="mono" id="menuCatN">35</b></a>
+    <a href="#contact" class="menu-cta" data-menu-go><span data-i18n="nav_contact">Start a project</span><i class="arr">→</i></a>
+    <div class="menu-meta mono"><span data-i18n="slogan_short">Drawn in Iran. Built for the World.</span><button type="button" class="lang" id="menuLang"><span class="en">EN</span> / <span class="fa">فا</span></button></div>
+  </div>
+</div>
+
+<main id="top">
+
+<!-- ================= A-01 HERO / BUILD ================= -->
+<section id="hero" class="hero" data-sheet="A-01" data-sheet-name="BUILD">
+  <div class="hero-pin">
+    <canvas id="gl"></canvas>
+    <svg id="plan" class="hero-plan" aria-hidden="true"></svg>
+    <div class="hero-vignette"></div>
+
+    <div class="hero-title">
+      <h1><span class="line"><span data-i18n="slogan1">Drawn in Iran.</span></span><span class="line"><em data-i18n="slogan2">Built for the World.</em></span></h1>
+      <p class="mono hint"><span data-i18n="scroll">SCROLL TO BUILD</span> <i class="arrow">↓</i></p>
+    </div>
+
+    <div class="hero-level mono"><small data-i18n="level">LEVEL</small><b id="lvl">+0.00</b><span class="unit">m</span><span class="flr"><span data-i18n="floor">FLOOR</span> <i id="flr">00 / 15</i></span></div>
+
+    <ol class="hero-stages">
+      <li><span class="mono">01</span><b data-i18n="st1">Plan</b><p data-i18n="st1d">Every building begins as a line on paper.</p></li>
+      <li><span class="mono">02</span><b data-i18n="st2">Volume</b><p data-i18n="st2d">The drawing stands up.</p></li>
+      <li><span class="mono">03</span><b data-i18n="st3">Floors</b><p data-i18n="st3d">Floor by floor, it rises.</p></li>
+      <li><span class="mono">04</span><b data-i18n="st4">Matter</b><p data-i18n="st4d">Stone, metal and glass — chosen to last.</p></li>
+      <li><span class="mono">05</span><b data-i18n="st5">Morning</b><p data-i18n="st5d">First light on the facade.</p></li>
+      <li><span class="mono">06</span><b data-i18n="st6">Night</b><p data-i18n="st6d">And then the lights come on.</p></li>
+      <li><span class="mono">07</span><b data-i18n="st7">Rain</b><p data-i18n="st7d">Built for every season.</p></li>
+    </ol>
+
+    <div class="hero-ruler" aria-hidden="true"><div class="ruler-fill" id="rulerFill"></div></div>
+
+    <div class="hero-fig mono">
+      <span id="heroFig">FIG. 01 — PARASTAR TOWER · MISAGHI OFFICE</span>
+      <span class="hero-end"><a href="#top" class="hero-again" id="heroAgain" data-i18n="build_another">Build another ↺</a><a href="#/work/parastar-tower" class="hero-open" id="heroOpen" data-i18n="view_project">View project →</a></span>
+    </div>
+
+    <div class="hero-pick" id="heroPick">
+      <div class="pick-head mono"><span data-i18n="pick_label">CHOOSE A BUILDING</span><i></i><span data-i18n="pick_hint">THEN SCROLL TO BUILD IT</span></div>
+      <div class="pick-row" id="pickRow"></div>
+    </div>
+    <div class="hero-scale mono">SCALE 1:<span id="scale">200</span> <i class="bar"></i></div>
+  </div>
+</section>
+
+<!-- ================= A-02 MANIFESTO ================= -->
+<section id="manifesto" class="manifesto" data-sheet="A-02" data-sheet-name="MANIFESTO">
+  <div class="sec-label mono"><span>A-02</span><span data-i18n="manifesto_label">MANIFESTO</span></div>
+  <p class="big-text" id="manifestoText" data-i18n="manifesto">We are architects from Iran. For more than fifty years we have drawn homes, towers and streets for our cities. HASARC brings that craft — every line, every detail — to clients around the world.</p>
+  <div class="stats">
+    <div class="stat"><b data-count="50">0</b><i>+</i><span data-i18n="s_years">Years of practice</span></div>
+    <div class="stat"><b data-count="3">0</b><span data-i18n="s_gen">Generations of architects</span></div>
+    <div class="stat"><b data-count="200">0</b><i>+</i><span data-i18n="s_built">Projects by the team</span></div>
+    <div class="stat"><b data-count="35" id="statWorks">0</b><span data-i18n="s_proj">Works in the catalogue</span></div>
+    <div class="stat"><b data-count="2">0</b><span data-i18n="s_countries">Countries built for</span></div>
+  </div>
+</section>
+
+<!-- ================= A-03 SELECTED WORK ================= -->
+<section id="work" class="work" data-sheet="A-03" data-sheet-name="SELECTED WORK">
+  <div class="work-pin">
+    <div class="work-head">
+      <div class="sec-label mono"><span>A-03</span><span data-i18n="work_label">SELECTED WORK</span></div>
+      <h2 class="sec-title"><span data-i18n="work_title">From line</span> <em data-i18n="work_title2">to landmark.</em></h2>
+      <div class="work-side mono"><a class="work-all" href="#/works"><span data-i18n="work_all">All works in the catalogue</span> <b id="workAllN">35</b> <span class="arr">→</span></a>
+        <div class="work-count"><span id="workIdx">01</span> / <span id="workTot">10</span></div></div>
+    </div>
+    <div class="work-track" id="workTrack" dir="ltr"></div>
+    <div class="work-progress"><i id="workBar"></i></div>
+  </div>
+</section>
+
+<!-- ================= A-04 DRAWINGS ================= -->
+<section id="drawings" class="drawings" data-sheet="A-04" data-sheet-name="DRAWINGS">
+  <div class="drawings-head">
+    <div class="sec-label mono"><span>A-04</span><span data-i18n="dwg_label">DRAWINGS</span></div>
+    <h2 class="sec-title"><span data-i18n="dwg_title">Every line,</span> <em data-i18n="dwg_title2">ours.</em></h2>
+    <p class="sec-lead" data-i18n="dwg_lead">Plans, sections and axonometrics drawn by the team — the part of architecture that renders never show.</p>
+  </div>
+  <div class="dwg-cols" id="dwgCols"><div class="dwg-col"></div><div class="dwg-col"></div><div class="dwg-col"></div></div>
+</section>
+
+<!-- ================= A-05 LIGHT STUDY (Rosa Motallebi) ================= -->
+<section id="light" class="light" data-sheet="A-05" data-sheet-name="LIGHT STUDY">
+  <div class="lt-pin">
+    <div class="lt-stage" id="ltStage"></div>
+    <div class="lt-ui">
+      <div class="lt-head">
+        <div class="sec-label mono"><span>A-05</span><span data-i18n="lt_label">LIGHT STUDY — ROSA MOTALLEBI</span></div>
+        <h2 class="sec-title"><span data-i18n="lt_title">One house.</span> <em data-i18n="lt_title2">Every light.</em></h2>
+        <p class="sec-lead" data-i18n="lt_lead">Rosa Motallebi has spent twenty years building houses by the Caspian Sea. Scroll, and watch them pass through a day, a night and a storm.</p>
+      </div>
+      <div class="lt-foot">
+        <a class="lt-house" id="ltHouse" href="#/works"><span class="mono" id="ltNo">01 / 04</span><b id="ltName"></b><span class="lt-meta mono" id="ltMeta"></span></a>
+        <div class="lt-clock"><b id="ltClock">11:20</b><span class="mono" id="ltMood"></span></div>
+      </div>
+      <div class="lt-bar mono" id="ltBar" dir="ltr"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= A-06 INDEX ================= -->
+<section id="index" class="index" data-sheet="A-06" data-sheet-name="INDEX OF WORKS">
+  <div class="sec-label mono"><span>A-06</span><span data-i18n="index_label">INDEX OF WORKS</span></div>
+  <div class="index-head">
+    <h2 class="sec-title"><span data-i18n="index_title">Index</span> <em data-i18n="index_title2">of works.</em></h2>
+    <div class="filters mono" id="filters">
+      <button class="on" data-f="all" data-i18n="f_all">All</button>
+      <button data-f="built" data-i18n="f_built">Built</button>
+      <button data-f="professional" data-i18n="f_prof">Professional</button>
+      <button data-f="academic" data-i18n="f_acad">Academic</button>
+    </div>
+  </div>
+  <div class="schedule" id="schedule">
+    <div class="row head mono"><span>No.</span><span data-i18n="c_proj">Project</span><span data-i18n="c_loc">Location</span><span data-i18n="c_year">Year</span><span data-i18n="c_type">Type</span><span data-i18n="c_status">Status</span></div>
+  </div>
+  <a class="index-more" href="#/works"><span><span class="mono" data-i18n="more_k">Catalogue of works</span><br><b data-i18n="more_t">Every work, with its drawings, renders and data</b></span><span class="mono"><span id="idxMoreN">35</span> <span class="arr">→</span></span></a>
+  <div class="index-preview" id="indexPreview"><img alt=""></div>
+</section>
+
+<!-- ================= A-07 TEAM ================= -->
+<section id="team" class="team" data-sheet="A-07" data-sheet-name="TEAM">
+  <div class="sec-label mono"><span>A-07</span><span data-i18n="team_label">TEAM</span></div>
+  <h2 class="sec-title"><span data-i18n="team_title">One studio.</span> <em data-i18n="team_title2">Fifty years of drawings.</em></h2>
+  <div class="team-grid" id="teamGrid"></div>
+</section>
+
+<!-- ================= A-08 PROCESS ================= -->
+<section id="process" class="process" data-sheet="A-08" data-sheet-name="PROCESS">
+  <div class="sec-label mono"><span>A-08</span><span data-i18n="proc_label">PROCESS</span></div>
+  <h2 class="sec-title"><span data-i18n="proc_title">How we work</span> <em data-i18n="proc_title2">with you, from anywhere.</em></h2>
+  <ol class="steps">
+    <li><span class="mono">01</span><b data-i18n="p1">Brief</b><p data-i18n="p1d">A call, your site and your brief. We study codes, climate and context.</p></li>
+    <li><span class="mono">02</span><b data-i18n="p2">Concept</b><p data-i18n="p2d">Sketches, massing and options — the idea, fast.</p></li>
+    <li><span class="mono">03</span><b data-i18n="p3">Design</b><p data-i18n="p3d">3D model, materials and renders you can walk through.</p></li>
+    <li><span class="mono">04</span><b data-i18n="p4">Documentation</b><p data-i18n="p4d">Construction drawings and details, ready for local teams.</p></li>
+    <li><span class="mono">05</span><b data-i18n="p5">Delivery</b><p data-i18n="p5d">We stay with the project until it stands.</p></li>
+  </ol>
+</section>
+
+<!-- ================= A-09 STUDIO ================= -->
+<section id="studio" class="studio" data-sheet="A-09" data-sheet-name="STUDIO">
+  <div class="sec-label mono"><span>A-09</span><span data-i18n="studio_label">STUDIO</span></div>
+  <div class="studio-grid">
+    <h2 class="studio-big" data-i18n="studio_big">HASARC is the architecture studio of HAS — a bridge between Iranian architects and clients everywhere.</h2>
+    <div class="studio-cols">
+      <p data-i18n="studio_p1">Senior architects with real built work, a family practice with three generations of experience, and the full chain from the first sketch to construction drawings.</p>
+      <ul class="services mono">
+        <li data-i18n="sv1">Architecture & masterplanning</li>
+        <li data-i18n="sv2">Residential & hospitality</li>
+        <li data-i18n="sv3">Commercial & mixed-use</li>
+        <li data-i18n="sv4">Facade design</li>
+        <li data-i18n="sv5">Interior design</li>
+        <li data-i18n="sv6">Construction drawings</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= A-10 CONTACT ================= -->
+<section id="contact" class="contact" data-sheet="A-10" data-sheet-name="CONTACT">
+  <div class="sec-label mono"><span>A-10</span><span data-i18n="contact_label">CONTACT</span></div>
+  <h2 class="contact-big"><span data-i18n="c1">Have a site?</span><br><em data-i18n="c2">Let's draw it.</em></h2>
+  <div class="contact-wrap">
+  <form class="contact-form" id="contactForm" onsubmit="return false">
+    <label><span class="mono" data-i18n="fm_name">Name</span><input required name="name" autocomplete="name"></label>
+    <label><span class="mono" data-i18n="fm_email">Email</span><input required type="email" name="email" autocomplete="email" inputmode="email"></label>
+    <label><span class="mono" data-i18n="fm_type">Project type</span>
+      <select name="type"><option data-i18n="o1">Residential</option><option data-i18n="o2">Hospitality</option><option data-i18n="o3">Commercial / mixed-use</option><option data-i18n="o4">Interior</option><option data-i18n="o5">Other</option></select></label>
+    <label><span class="mono" data-i18n="fm_loc">Site location</span><input name="location" autocomplete="off"></label>
+    <label class="wide"><span class="mono" data-i18n="fm_msg">Tell us about the project</span><textarea name="message" rows="3"></textarea></label>
+    <button class="send" type="submit"><span data-i18n="fm_send">Send brief</span> <i class="arr">→</i></button>
+  </form>
+  <aside class="contact-aside mono">
+    <dl>
+      <dt data-i18n="ca_reply">Reply</dt><dd data-i18n="ca_reply_v">Within 48 hours</dd>
+      <dt data-i18n="ca_lang">Working languages</dt><dd>English · فارسی</dd>
+      <dt data-i18n="ca_tz">Time zone</dt><dd data-i18n="ca_tz_v">Tehran · GMT+3:30</dd>
+      <dt data-i18n="ca_mail">Email</dt><dd data-i18n="ca_mail_v">Coming soon</dd>
+    </dl>
+    <p data-i18n="ca_note">Send a site plan and a few photos — we come back with first ideas.</p>
+  </aside>
+  </div>
+</section>
+
+</main>
+
+<footer class="titleblock mono">
+  <div><small data-i18n="tb_project">PROJECT</small>HASARC STUDIO</div>
+  <div><small data-i18n="tb_drawn">DRAWN BY</small>HAS</div>
+  <div><small data-i18n="tb_offices">OFFICES</small><span data-i18n="tb_off">TEHRAN · SARI</span></div>
+  <div><small data-i18n="tb_scale">SCALE</small>1:1</div>
+  <div><small data-i18n="tb_date">DATE</small>2026</div>
+  <div><small data-i18n="tb_sheet">SHEET</small>A-10 / A-10</div>
+  <div class="tb-copy">© HAS — HASARC</div>
+</footer>
+
+<!-- ================= PROJECT OVERLAY ================= -->
+<div id="proj" class="proj" aria-hidden="true">
+  <button class="proj-close mono" id="projClose">✕ <span data-i18n="close">CLOSE</span></button>
+  <div class="proj-scroll" id="projScroll" data-lenis-prevent></div>
+</div>
+
+<div class="toast mono" id="toast"></div>
+<script type="module" src="js/main.js?v=36750c0a"></script>
+</body>
+</html>
