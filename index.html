@@ -8,6 +8,9 @@
 <title>HASARC — Drawn in Iran. Built for the World.</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%230b0b0b%22/%3E%3Cpath d=%22M8 6v20M8 16h9M17 6v20%22 stroke=%22%23ece8e0%22 stroke-width=%222.4%22 fill=%22none%22/%3E%3Cpath d=%22M20 26l4-20 4 20%22 stroke=%22%23b5472d%22 stroke-width=%222.4%22 fill=%22none%22/%3E%3C/svg%3E">
 <meta name="description" content="HASARC is an architecture studio of Iranian architects designing for clients around the world.">
+<!-- the hero model (the long pole) starts downloading first: this script sits above the stylesheet, because the
+     browser runs no script before the stylesheets above it have arrived (it started ~0.5 s late below main.css) -->
+<script>(function(){var V={"daryakenar-hotel":"f32c4255","golestan-office":"14d32ffc","parastar-tower":"4ffc64e7"};var m=new URLSearchParams(location.search).get('m');if(!V[m])m='parastar-tower';var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href='media/hero/'+m+'/hero.glb?v='+V[m];document.head.appendChild(l)})()</script>
 <!-- fonts do not block the first paint (the loader covers the swap; the layout is re-measured when they arrive) -->
 <link rel="preload" as="style" href="vendor/fonts/fonts.css?v=e6e776b5" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="vendor/fonts/fonts.css?v=e6e776b5"></noscript>
@@ -35,13 +38,11 @@
 <link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/math/SimplexNoise.js">
 <link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js">
 <link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/OutputShader.js">
-<link rel="modulepreload" href="js/main.js?v=36750c0a">
+<link rel="modulepreload" href="js/main.js?v=bfab3cc2">
 <link rel="modulepreload" href="js/hero.js?v=586e10ae">
 <link rel="modulepreload" href="js/plan.js?v=6b01c9b3">
 <link rel="modulepreload" href="js/book.js?v=d3143694">
 <link rel="modulepreload" href="js/light.js?v=986758dd">
-<!-- the hero model (the long pole) starts downloading now, not after the scripts -->
-<script>(function(){var V={"daryakenar-hotel":"f32c4255","golestan-office":"14d32ffc","parastar-tower":"4ffc64e7"};var m=new URLSearchParams(location.search).get('m');if(!V[m])m='parastar-tower';var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href='media/hero/'+m+'/hero.glb?v='+V[m];document.head.appendChild(l)})()</script>
 <script defer src="vendor/lenis-1.1.13/lenis.min.js"></script>
 <script defer src="data.js?v=397bbf81"></script>
 </head>
@@ -290,6 +291,6 @@
 </div>
 
 <div class="toast mono" id="toast"></div>
-<script type="module" src="js/main.js?v=36750c0a"></script>
+<script type="module" src="js/main.js?v=bfab3cc2"></script>
 </body>
 </html>

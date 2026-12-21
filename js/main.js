@@ -801,13 +801,32 @@ function bookIdle(time, y) {
   bookAt = Infinity;
   (window.requestIdleCallback || setTimeout)(() => { book.prerender(); bookAt = 0; });
 }
+// A finger scrolls the page natively and hands the pinned scenes (the 3-D hero, the light study) every tremor of
+// the hand and every uneven step of a busy frame: the building, its dropping floors and the read-outs shook back
+// and forth (on the emulator a drag with a 1.5 px tremor reversed the hero 80 times in 11 s, 130 px backwards in
+// all). On a touch screen these scenes follow the scroll through a short critically damped easing (two in a row:
+// with the lag of one 120 ms easing it lets through half as much of an 8–12 Hz tremor, and the speed changes
+// without kinks), as Lenis already smooths a wheel on the desk: 6 reversals, 4 px. They are pinned, so the lag
+// never shows against the page; what moves with the page (manifesto, work, drawings) keeps the real scroll.
+// A jump (anchor, ink wipe, deep link: > 400 px in a frame) lands at once.
+const PIN_TAU = 65;                                           // ms, each of the two
+let pinA = -1, pinB = -1, pinT = 0, pinAt = 0;
+function pinScroll(y, time) {
+  const dt = Math.min(100, Math.max(0, time - pinAt)), jump = Math.abs(y - pinT) > 400;
+  pinAt = time; pinT = y;
+  if (FINE.matches || pinB < 0 || jump) return (pinA = pinB = y);
+  const k = 1 - Math.exp(-dt / PIN_TAU);
+  pinA += (y - pinA) * k; pinB += (pinA - pinB) * k;
+  if (Math.abs(y - pinB) < 0.2 && Math.abs(y - pinA) < 0.2) pinA = pinB = y;
+  return pinB;
+}
 function raf(time) {
   lenis.raf(time);
-  const y = lenis.scroll, vh = innerHeight;
+  const y = lenis.scroll, vh = innerHeight, ys = pinScroll(y, time);
   if (!G.ok) measure();
   // an overlay (project page / catalogue) covers the page: leave the page (and the 3-D hero) alone
   if (proj.classList.contains('open') || book.isOpen() || menuOpen()) hero.active = false;
-  else { heroUpdate(y, vh); manifestoUpdate(y, vh); workUpdate(y, vh); drawingsUpdate(y, vh); lightSec.update(y, vh, layoutDirty); updateSheet(false, y); bookIdle(time, y); }
+  else { heroUpdate(ys, vh); manifestoUpdate(y, vh); workUpdate(y, vh); drawingsUpdate(y, vh); lightSec.update(ys, vh, layoutDirty); updateSheet(false, y); bookIdle(time, y); }
   layoutDirty = false;
   if (FINE.matches) {
     ax += (mx - ax) * 0.35; ay += (my - ay) * 0.35;
