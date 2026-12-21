@@ -88,11 +88,17 @@ $('#menuLang').addEventListener('click', toggleLang);
 // ------------------------------------------------------------------ smooth scroll
 // Lenis is a separate script (site/vendor); if it did not load, the same calls on the native scroll,
 // so the site still works instead of stopping here.
-const lenis = window.Lenis ? new Lenis({ lerp: 0.085, wheelMultiplier: 0.9 }) : {
+// Only with a mouse. On a touch screen it has nothing to do (no syncTouch: the finger scrolls natively), but it
+// still listens to every touchstart / touchmove of the page with passive:false — and Safari on an iPhone then lets
+// the busy main thread (the 3-D hero) answer each move of the finger before the page may follow it: the page shook
+// under the finger (2026-12-21, the user's iPhone), smooth again once let go. There: the native calls below.
+const lockMove = (e) => { if (e.cancelable && !e.composedPath().some((n) => n.hasAttribute && n.hasAttribute('data-lenis-prevent'))) e.preventDefault(); };
+const lenis = window.Lenis && FINE.matches ? new Lenis({ lerp: 0.085, wheelMultiplier: 0.9 }) : {
   get scroll() { return scrollY; },
   raf() {},
-  stop() { document.documentElement.style.overflow = 'hidden'; },
-  start() { document.documentElement.style.overflow = ''; },
+  // an overlay is open: the page under it stays put (as Lenis did: a finger moves only a data-lenis-prevent scroller)
+  stop() { document.documentElement.style.overflow = 'hidden'; addEventListener('touchmove', lockMove, { passive: false }); },
+  start() { document.documentElement.style.overflow = ''; removeEventListener('touchmove', lockMove); },
   scrollTo(t, o = {}) {
     const el = typeof t === 'string' ? document.querySelector(t) : null;
     const y = (typeof t === 'number' ? t : el ? el.getBoundingClientRect().top + scrollY : 0) + (o.offset || 0);
@@ -139,6 +145,7 @@ function measure() {
   G.cards = $$('.card', track).map((el) => { const r = el.getBoundingClientRect(); return { el, x: r.left - tr.left, w: r.width, top: r.top + y, h: r.height }; });
   const boxH = dwgBox.clientHeight;
   G.overs = cols.map((c) => Math.max(0, c.scrollHeight - boxH));
+  dwgDrift();
   G.sheets = sheets.map((el) => ({ el, ...abs(el) }));
   lightSec.measure(y);
   G.ok = true; layoutDirty = true;
@@ -373,8 +380,33 @@ for (let k = 0; k < Math.min(dwgPool.length, 24); k++) {
   cols[k % 3].insertAdjacentHTML('beforeend', `<figure class="dwg"><img loading="lazy" src="${o.d.src}" alt=""><figcaption class="mono">FIG. ${String(k + 1).padStart(2, '0')} — ${o.p.title.en}</figcaption></figure>`);
 }
 const dwgSec = $('#drawings'), dwgBox = $('.dwg-cols', dwgSec);
+// On a touch screen the columns drift on their own clock — an animation the compositor runs — instead of following
+// the scroll: a finger scrolls the page natively (an iPhone at 120 Hz while the page draws at 60), and anything the
+// script moves *against* that scroll lags it by a frame, back and forth: the wall shook (2026-12-21).
+const DRIFT = !FINE.matches && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let dwgAnims = [], dwgLive = false, dwgKey = '';
+function dwgDrift() {
+  const key = G.overs.map((o) => Math.round(o / 4)).join();
+  if (!DRIFT || key === dwgKey) return;
+  dwgKey = key;
+  const was = dwgAnims; dwgAnims = [];
+  cols.forEach((c, i) => {
+    const old = was[i], o = G.overs[i]; if (old) old.cancel();
+    if (!o) { dwgAnims[i] = null; return; }
+    const dur = clamp(o / 26, 12, 80) * [1, 1.3, 0.85][i] * 1000;
+    const a = c.animate([{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(0,${-Math.round(o)}px,0)` }],
+      { duration: dur, iterations: Infinity, direction: i === 1 ? 'alternate-reverse' : 'alternate', easing: 'ease-in-out' });
+    if (old && old.currentTime != null) a.currentTime = old.currentTime * dur / old.effect.getTiming().duration;   // (no jump)
+    if (!dwgLive) a.pause();
+    dwgAnims[i] = a;
+  });
+}
+if (DRIFT) new IntersectionObserver(([e]) => {
+  dwgLive = e.isIntersecting; dwgAnims.forEach((a) => a && (dwgLive ? a.play() : a.pause()));
+}, { rootMargin: '50% 0px' }).observe(dwgBox);
 let dwgP = -1;
 function drawingsUpdate(y, vh) {
+  if (!FINE.matches) return;                                     // (touch: dwgDrift)
   const p = clamp((vh - (G.dwg.top - y)) / (G.dwg.h + vh));
   if (p === dwgP && !layoutDirty) return;
   dwgP = p;
