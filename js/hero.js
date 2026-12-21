@@ -901,10 +901,11 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     }).catch(() => { delete dressCache[slug]; });
   }
 
-  let p = 0, w = 1, h = 1, active = true, frameT = 0, frameB = 0, frameR = 0, sizeKey = '';
+  let p = 0, w = 1, h = 1, active = true, frameT = 0, frameB = 0, frameR = 0, sizeKey = '', parked = false, redraw = false;
   // → true when something changed (then the page redraws the plan). Called by the page on resize: a phone's
   // toolbars sliding in and out resize the window but not the canvas (100vh), and nothing is re-allocated then.
   function resize() {
+    if (parked) return false;                       // (measured again when it wakes)
     const nw = canvas.clientWidth || innerWidth, nh = canvas.clientHeight || innerHeight;
     const cs = getComputedStyle(canvas.parentElement);
     const fv = (k) => parseFloat(cs.getPropertyValue(k)) || 0, ft = fv('--frame-t'), fb = fv('--frame-b'), fr = fv('--frame-r');
@@ -921,6 +922,22 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     return true;
   }
   resize();
+
+  // Far below the hero a phone gets the memory back: post-processing buffers (two 4x multisampled half-float ones),
+  // shadow map, drawing buffer: ~130 MB of 145. Safari closes a page that holds too much, and it did, in the light
+  // study (the user's iPhone, 2026-12-22). Geometry and compiled programs stay, so waking is one frame, drawn before
+  // the hero is on screen. -> true when the size changed meanwhile (then the page redraws the plan)
+  function park(v) {
+    if (v === parked || warming || loading) return false;
+    const was = sizeKey;
+    if (v) {
+      composer.setPixelRatio(1); composer.setSize(4, 4); mirrorRT.setSize(4, 4); renderer.setSize(4, 4, false);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      parked = true; return false;
+    }
+    parked = false; sizeKey = ''; resize(); redraw = true;
+    return sizeKey !== was;
+  }
 
   // plan-camera projection for the SVG drawing (exact while the camera looks straight down)
   const pcam = new THREE.PerspectiveCamera();
@@ -1123,7 +1140,8 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
   let aoAllowed = !Q.has('noao'), slow = 0, lastT = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now(), dt = now - lastT; lastT = now;
-    if (warming || !active || !loaded || !S || p < TL.poche[0] - 0.015) return;
+    if (warming || parked || !(active || redraw) || !loaded || !S || p < TL.poche[0] - 0.015) return;
+    redraw = false;
     frame();
     if (needMirror) renderMirror();
     composer.render();
@@ -1172,6 +1190,7 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     get plan() { return S ? S.plan : null; },
     get slug() { return S ? S.slug : null; },
     get loading() { return loading; },
-    projector, resize,
+    projector, resize, park,
+    get parked() { return parked; },
   };
 }

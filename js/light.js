@@ -38,13 +38,14 @@ export function clockAt(moods, p) {
 
 // ---------------------------------------------------------------- markup
 // study: the stacked images (fills its positioned parent); chips: the light switch for it
-// lazy: the first light waits too (the home section: its prepare() loads every light three screens ahead)
-export function studyHTML(img, { eager = false, lazy = false, sizes = '' } = {}) {
+// hold: only the tiny stand-ins (the home section: it brings the real pictures itself, near the light on screen)
+export function studyHTML(img, { eager = false, hold = false, sizes = '' } = {}) {
   const ms = img.moods, k0 = mainIndex(img);
   const rain = ms.some((x) => x.m === 'rain');
   return `<div class="ls" data-ls data-p="${k0}">${ms.map((x, k) => {
+    if (hold) return `<img class="ls-i${k === k0 ? ' base' : ''}" data-i="${k}" draggable="false" loading="lazy" src="${x.mini || x.thumb}" alt="">`;
     const set = sizes ? `srcset="${x.thumb} 900w, ${x.src} ${img.w}w" sizes="${sizes}"` : '';
-    return `<img class="ls-i${k === k0 ? ' base' : ''}" data-i="${k}" draggable="false" ${eager || (k === k0 && !lazy) ? '' : 'loading="lazy"'} src="${sizes ? x.thumb : x.src}" ${set} alt="">`;
+    return `<img class="ls-i${k === k0 ? ' base' : ''}" data-i="${k}" draggable="false" ${eager || k === k0 ? '' : 'loading="lazy"'} src="${sizes ? x.thumb : x.src}" ${set} alt="">`;
   }).join('')}<i class="ls-line" aria-hidden="true"></i>${rain ? '<canvas class="ls-rain" aria-hidden="true"></canvas>' : ''}</div>`;
 }
 export function chipsHTML(img, lang, cls = '') {
@@ -72,6 +73,7 @@ export function setPos(el, p) {
     const r = el.__rainI ?? -1;
     const o = r < 0 ? 0 : r === a ? 1 - w : r === b ? w : 0;
     rc.style.opacity = o.toFixed(3);
+    rc.style.visibility = o > 0.01 ? 'visible' : 'hidden';      // (dry: no full-screen blended layer)
     RAIN.set(rc, o);
   }
 }
@@ -102,8 +104,9 @@ const RAIN = (() => {
   const live = new Map();          // canvas → { o, drops, vis, cw, ch }
   const BANDS = 5, A0 = 0.08, A1 = 0.30;
   let raf = 0, last = 0;
-  const io = new IntersectionObserver((es) => es.forEach((e) => { const s = live.get(e.target); if (s) s.vis = e.isIntersecting; }));
-  const ro = new ResizeObserver((es) => es.forEach((e) => { const s = live.get(e.target); if (s) { s.cw = e.contentRect.width; s.ch = e.contentRect.height; } }));
+  const wake = (s) => { if (s.vis && s.cw && s.o > 0.01 && !raf) raf = requestAnimationFrame(frame); };   // (it was hidden when it began to rain)
+  const io = new IntersectionObserver((es) => es.forEach((e) => { const s = live.get(e.target); if (s) { s.vis = e.isIntersecting; wake(s); } }));
+  const ro = new ResizeObserver((es) => es.forEach((e) => { const s = live.get(e.target); if (s) { s.cw = e.contentRect.width; s.ch = e.contentRect.height; wake(s); } }));
   const mk = (W, H) => Array.from({ length: Math.round(W * H / 9000) + 40 }, () => ({
     x: Math.random() * W * 1.2, y: Math.random() * H, l: 10 + Math.random() * 26, v: 0.9 + Math.random() * 0.8, b: Math.floor(Math.random() * BANDS) }));
   function frame(now) {
@@ -141,10 +144,10 @@ const RAIN = (() => {
     },
     kick() { if (!raf) raf = requestAnimationFrame(frame); },
     // ahead of time (idle): the canvas at its size with its 2-D context — creating one costs ~30 ms on the GPU
-    warm(c) {
+    warm(c, cw = c.clientWidth, ch = c.clientHeight) {
       let s = live.get(c);
       if (!s) { s = { o: 0, drops: [], vis: false, cw: 0, ch: 0 }; live.set(c, s); io.observe(c); ro.observe(c); }
-      const dpr = Math.min(1.5, devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
+      const dpr = Math.min(1.5, devicePixelRatio || 1), W = Math.round(cw * dpr), H = Math.round(ch * dpr);
       if (W && H && (c.width !== W || c.height !== H)) { c.width = W; c.height = H; s.drops = mk(W, H); }
       (c.__g || (c.__g = c.getContext('2d'))).clearRect(0, 0, 1, 1);
     },
@@ -156,7 +159,7 @@ export const rainKick = () => RAIN.kick();
 // houses: [[slug, image stem], …] — every one a view with several lights
 export function createLightSection({ D, $, $$, t, UI, lang, statusOf, yearOf, locYear }) {
   const sec = $('#light'); if (!sec) return { update() {}, relang() {}, measure() {} };
-  const HOUSES = [['babolsar-villa', '01_exterior'], ['nour-villa', '01_exterior'], ['babolsar-villa-ii', '01_exterior'], ['north-tehran-villa', '01_exterior']]
+  const HOUSES = D.light                                                   // (build_site.py LIGHT_VIEWS)
     .map(([s, stem]) => {
       const p = D.projects.find((x) => x.slug === s);
       const img = p?.images.find((m) => m.src.split('?')[0].endsWith(`/${stem}.webp`));
@@ -167,15 +170,21 @@ export function createLightSection({ D, $, $$, t, UI, lang, statusOf, yearOf, lo
   const steps = HOUSES.reduce((n, h) => n + h.img.moods.length, 0) - 1;
   sec.style.setProperty('--steps', steps);
   const stage = $('#ltStage'), bar = $('#ltBar');
-  stage.innerHTML = HOUSES.map((h, i) => `<div class="lt-h" data-h="${i}" style="z-index:${i + 1}">${studyHTML(h.img, { lazy: true })}</div>`).join('');
+  stage.innerHTML = HOUSES.map((h, i) => `<div class="lt-h" data-h="${i}" style="z-index:${i + 1}">${studyHTML(h.img, { hold: true })}</div>`).join('');
   const hs = $$('.lt-h', stage), lss = hs.map((el) => $('.ls', el));
   lss.forEach((el, i) => { bind(el, HOUSES[i].img.moods); setPos(el, 0); });
+  hs.forEach((el, i) => { if (i) el.style.display = 'none'; });
   let curH = -1, curKey = '', mark = null, secTop = 0, secH = 1, pinH = 0, lastP = -1, lastOn = null, lastHead = '';
   const clockEl = $('#ltClock');
   const put = (el, k, v) => { const c = el.__s || (el.__s = {}); if (c[k] !== v) { c[k] = v; if (k[0] === '-') el.style.setProperty(k, v); else el.style[k] = v; } };
   // the section's place on the page, measured by the page (on resize etc.), never per frame
   // (the pin is 100vh: on a phone the large viewport, taller than innerHeight while the toolbars show)
-  function measure(y) { const r = sec.getBoundingClientRect(); secTop = r.top + y; secH = r.height; pinH = $('.lt-pin', sec).clientHeight; }
+  function measure(y) {
+    const r = sec.getBoundingClientRect(); secTop = r.top + y; secH = r.height; pinH = $('.lt-pin', sec).clientHeight;
+    stW = stage.clientWidth; stH = stage.clientHeight;
+    const up = stW / stH < 0.62;                                           // upright: the cut made for it (0.64 wide) is enough
+    if (up !== upright) { upright = up; fedAt = -1; }
+  }
   function relang() {
     const L = lang();
     bar.innerHTML = HOUSES.map((h, i) => `<div class="lt-seg" style="flex:${h.img.moods.length}"><span class="lt-seg-n">${L === 'fa' ? FA_DIG(String(i + 1).padStart(2, '0')) : String(i + 1).padStart(2, '0')}</span>
@@ -185,21 +194,42 @@ export function createLightSection({ D, $, $$, t, UI, lang, statusOf, yearOf, lo
   }
   // the position of every frame on the bar (fraction of the full width)
   const frameX = []; { let k = 0; const N = steps + 1; HOUSES.forEach((h) => h.img.moods.forEach(() => { frameX.push((k + 0.5) / N); k++; })); }
-  // three screens ahead: every picture decoded (one after another, by the browser, off the main thread) and the
-  // rain canvases ready — else each new light decodes a 2200 px image (~66 ms) right when it appears
-  let prepared = false;
-  function prepare() {
-    prepared = true;
-    const idle = (f) => (window.requestIdleCallback || setTimeout)(f, { timeout: 400 });
-    [...stage.querySelectorAll('.ls-i')].reduce((pr, im) => pr.then(() => { im.loading = 'eager'; return im.decode().catch(() => {}); }), Promise.resolve());
-    stage.querySelectorAll('.ls-rain').forEach((c) => idle(() => RAIN.warm(c)));
+  // The pictures. Every frame starts as a tiny stand-in (320 px, a few kB: a fast finger meets a soft picture, never a
+  // black one) and gets the real one, decoded off the main thread, before it is on screen (else ~66 ms at that moment).
+  // A desk holds them all. A phone or tablet holds only the lights around the current one: all twelve at 2200 px were
+  // 153 MB, and Safari closed the page here (the user's iPhone, 2026-12-22); now at most seven upright cuts, ~40 MB.
+  const LEAN = !matchMedia('(hover:hover) and (pointer:fine)').matches;
+  const frames = HOUSES.flatMap((h, i) => $$('.ls-i', lss[i]).map((im, j) => ({ im, m: h.img.moods[j], h: i, url: null, full: null })));
+  const idle = (f) => (window.requestIdleCallback || setTimeout)(f, { timeout: 400 });
+  let upright = false, stW = 0, stH = 0, fedAt = -1, warmed = new Set();
+  function bring(f, now) {
+    const u = (upright && f.m.port) || f.m.src; if (f.url === u) return;
+    f.url = u;
+    const full = f.full = new Image(); full.decoding = 'async'; full.fetchPriority = now ? 'high' : 'low'; full.src = u;
+    const done = () => { if (f.full !== full) return; f.full = null; if (full.naturalWidth) f.im.src = u; };
+    full.decode().then(done, done);
+  }
+  function release(f) {
+    if (!f.url) return;
+    if (f.full) { const x = f.full; f.full = null; x.src = ''; }           // (still on its way: stop it)
+    f.url = null; f.im.src = f.m.mini || f.m.thumb;
+  }
+  function feed(k) {                                                       // k: the frame on screen (or the first to come)
+    if (k === fedAt) return;
+    if (fedAt < 0) frames.forEach((f) => { f.im.loading = 'eager'; });     // the stand-ins, also of houses not shown yet
+    fedAt = k;
+    const near = frames.map((f, i) => [Math.abs(i - k), f]).sort((p, q) => p[0] - q[0]);
+    near.forEach(([d, f]) => { if (!LEAN || d <= 2) bring(f, d === 0); else if (d > 3) release(f); });
+    // the rain canvas of this house and the next, ready before it rains
+    near.forEach(([d, f]) => { if ((!LEAN || d <= 2) && !warmed.has(f.h)) { warmed.add(f.h); const c = $('.ls-rain', lss[f.h]); if (c) idle(() => RAIN.warm(c, stW, stH)); } });
   }
   function update(y, vh, force) {
     const top = secTop - y, bottom = top + secH;
-    if (!prepared && top < vh * 3 && bottom > -vh) prepare();
+    const close = top < vh * 3 && bottom > -vh * 2, prog = clamp(-top / Math.max(1, secH - (pinH || vh)));
+    if (close) feed(Math.floor(prog * steps + 0.5));
+    else if (LEAN && fedAt >= 0 && (top > vh * 4 || bottom < -vh * 3)) { fedAt = -1; frames.forEach(release); }
     if (bottom < -vh * 0.2 || top > vh * 1.2) return;
     const L = lang();
-    const prog = clamp(-top / Math.max(1, secH - (pinH || vh)));
     const on = top < vh * 0.5 && bottom > vh * 0.5;
     if (on !== lastOn) { lastOn = on; sec.classList.toggle('lt-on', on); }
     // hold on every frame, move between them
@@ -217,7 +247,8 @@ export function createLightSection({ D, $, $$, t, UI, lang, statusOf, yearOf, lo
       // the next house rises over this one during the last transition of a house
       const vis = i < h ? 1 : i === h ? 1 : (i === h + 1 && li === n - 1 ? w : 0);
       put(el, 'clipPath', `inset(${((1 - vis) * 100).toFixed(2)}% 0 0 0 round var(--r-l))`);
-      put(el, 'visibility', vis > 0 || i <= h ? 'visible' : 'hidden');
+      // only the house on screen, and the next one from the last light on (the covered ones cost a full-screen layer each)
+      put(el, 'display', i === h || (i === h + 1 && li === n - 1) ? 'block' : 'none');
       put(el, '--rise', (i === h + 1 && li === n - 1 ? 1 - w : 0).toFixed(3));
     });
     if (li < n - 1) setPos(lss[h], li + w); else setPos(lss[h], n - 1);

@@ -1,7 +1,7 @@
-import { createHero, TL, STAGES, MODELS } from './hero.js?v=586e10ae';
+import { createHero, TL, STAGES, MODELS } from './hero.js?v=2d9074ed';
 import { buildPlan } from './plan.js?v=6b01c9b3';
-import { createBook } from './book.js?v=d3143694';
-import { createLightSection, studyHTML, chipsHTML, bindAll, pick as pickLight } from './light.js?v=986758dd';
+import { createBook } from './book.js?v=32915d56';
+import { createLightSection, studyHTML, chipsHTML, bindAll, pick as pickLight } from './light.js?v=b90485c6';
 
 const D = window.HAS;
 const Q = new URLSearchParams(location.search);
@@ -244,6 +244,8 @@ function heroUpdate(y, vh) {
   const p = Q.has('p') ? parseFloat(Q.get('p')) : clamp((y - top) / len);
   hero.progress = p;
   hero.active = y < top + G.hero.h;
+  // well past it on a phone: the hero hands back its GPU memory (~130 MB), and has it again a screen before it shows
+  if (!FINE.matches) { const past = y - top - G.hero.h; if (past > 1.6 * vh) hero.park(true); else if (past < 1.1 * vh && hero.park(false)) drawPlan(); }
   const inf = hero.info;
   const key = `${p.toFixed(5)}|${introDone}|${inf.level.toFixed(2)}|${inf.floor}|${inf.floors}|${(inf.day || 0).toFixed(3)}`;
   if (key === heroKey && !layoutDirty) return;               // nothing moved: no style writes at all
@@ -311,9 +313,9 @@ function loadWorkImgs() {
 const featured = D.projects.filter((p) => p.featured !== null && p.images.length).sort((a, b) => a.featured - b.featured);
 const track = $('#workTrack'), workSec = $('#work');
 function buildWork() {
-  const lite = innerWidth <= 800 && innerWidth * devicePixelRatio <= 900;   // a phone at 2×: the 900 px picture is enough
+  const slim = innerWidth <= 800, lite = slim && innerWidth * devicePixelRatio <= 900;   // a phone: the 1200 px picture (at 2×: 900) is enough
   track.innerHTML = featured.map((p, i) => {
-    const im = p.images[0], col = lite ? im.thumb : im.src;
+    const im = p.images[0], col = lite ? im.thumb : (slim && im.mid) || im.src;
     const ar = clamp(im.w / im.h, 0.72, 1.75).toFixed(3);
     return `<a class="card" href="#/work/${p.slug}" style="--ar:${ar}">
       <div class="img bw" data-bg="${im.thumb}"${workImgs ? ` style="background-image:url(${im.thumb})"` : ''}></div>
@@ -331,7 +333,7 @@ function moreCard() {
   const W = book.works, rest = W.length - featured.length;
   const pics = W.filter((w) => !featured.some((p) => p.slug === w.id) && w.renders.length).slice(0, 12);
   const L = lang === 'fa' ? { k: 'کاتالوگ آثار', t: 'اثر دیگر', c: 'دیدن همه' } : { k: 'Catalogue of works', t: 'more works', c: 'See them all' };
-  return `<a class="card card-more" href="#/works"><div class="cm-grid">${pics.map((w) => `<img loading="lazy" src="${w.renders[0].thumb}" alt="">`).join('')}</div>
+  return `<a class="card card-more" href="#/works"><div class="cm-grid">${pics.map((w) => `<img loading="lazy" src="${(innerWidth <= 800 && w.renders[0].mini) || w.renders[0].thumb}" alt="">`).join('')}</div>
     <div><div class="mono" style="color:var(--grey)">${L.k}</div><b>+${num(rest)}</b><span>${L.t}</span><div class="mono">${L.c} <span class="arr">→</span></div></div></a>`;
 }
 function sizeWork() {
@@ -375,9 +377,11 @@ const dwgPool = [];
   .reduce((acc, p) => { p.drawings.slice(0, 2).forEach((d, i) => (acc[i] ||= []).push({ d, p, i })); return acc; }, [])
   .forEach((round) => dwgPool.push(...round));
 const cols = $$('.dwg-col');
+// a sheet hangs 170 px wide on a phone, ~450 on a desk: the 900 px picture is enough for most (the 1800 px one is 9 MB in memory)
+const dwgSet = (d) => `src="${d.thumb}" srcset="${d.thumb} ${Math.round(d.w * Math.min(1, 900 / Math.max(d.w, d.h)))}w, ${d.src} ${d.w}w" sizes="(max-width:800px) 45vw, 31vw"`;
 for (let k = 0; k < Math.min(dwgPool.length, 24); k++) {
   const o = dwgPool[k];
-  cols[k % 3].insertAdjacentHTML('beforeend', `<figure class="dwg"><img loading="lazy" src="${o.d.src}" alt=""><figcaption class="mono">FIG. ${String(k + 1).padStart(2, '0')} — ${o.p.title.en}</figcaption></figure>`);
+  cols[k % 3].insertAdjacentHTML('beforeend', `<figure class="dwg"><img loading="lazy" ${dwgSet(o.d)} alt=""><figcaption class="mono">FIG. ${String(k + 1).padStart(2, '0')} — ${o.p.title.en}</figcaption></figure>`);
 }
 const dwgSec = $('#drawings'), dwgBox = $('.dwg-cols', dwgSec);
 // On a touch screen the columns drift on their own clock — an animation the compositor runs — instead of following

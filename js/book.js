@@ -5,7 +5,7 @@
 // render and nothing else sit as captioned plates at the end of their chapter.
 // Data: D.works + D.projects + D.kinds (scripts/build_site.py ← content/catalogue.json).
 
-import { chipsHTML } from './light.js?v=986758dd';
+import { chipsHTML } from './light.js?v=b90485c6';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const DESIGNERS = ['misaghi-office', 'rosa-motallebi'];   // (academic studio work is credited to the office: user, 2026-12-20)
@@ -132,7 +132,7 @@ export function createBook(api) {
         <dl class="bk-cv-stats">${stats.map(([n, l]) => `<div><dt>${num(n)}</dt><dd class="mono">${l}</dd></div>`).join('')}</dl>
       </div>
       <div class="bk-sheet">${seq.map((w, k) => { const m = cover(w); return `<button type="button" class="bk-sh${m && !w.renders.length ? ' dw' : ''}" data-go="${w.id}" style="--i:${k}" title="${attr(t(w.title))}">
-        ${m ? `<img loading="lazy" src="${m.thumb || m.src}" alt="">` : ''}<span class="mono">${num(pad2(w.no))}</span></button>`; }).join('')}</div>
+        ${m ? `<img loading="lazy" src="${(innerWidth <= 800 && m.mini) || m.thumb || m.src}" alt="">` : ''}<span class="mono">${num(pad2(w.no))}</span></button>`; }).join('')}</div>
       <nav class="bk-toc"><div class="mono bk-toc-h">${b.contents} — ${b.g[group]}</div><ol>${chs.map((c, k) => `<li><button type="button" data-go="ch-${c.k}">
         <span class="r">${ROMAN[k]}</span><span class="tt">${GROUPS[group].name(c.k)}</span><i></i>
         <span class="mono"><bdi dir="ltr">W-${num(pad2(c.works[0].no))}${c.works.length > 1 ? '–' + num(pad2(c.works[c.works.length - 1].no)) : ''}</bdi></span><span class="mono n">${num(c.works.length)}</span></button></li>`).join('')}</ol></nav>
