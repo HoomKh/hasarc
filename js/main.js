@@ -1,5 +1,5 @@
-import { createHero, TL, STAGES, MODELS } from './hero.js?v=2d9074ed';
-import { buildPlan } from './plan.js?v=6b01c9b3';
+import { createHero, TL, STAGES, MODELS } from './hero.js?v=7b1bcb9d';
+import { buildPlan } from './plan.js?v=f62d565a';
 import { createBook } from './book.js?v=32915d56';
 import { createLightSection, studyHTML, chipsHTML, bindAll, pick as pickLight } from './light.js?v=b90485c6';
 
@@ -162,21 +162,37 @@ const PICKS = [
 ].filter((m) => MODELS[m.slug]).map((m) => ({ ...m, p: D.projects.find((x) => x.slug === m.slug) }));
 let pick = PICKS.find((m) => m.slug === Q.get('m')) || PICKS[0];
 let firstReady = false, autoBuild = false;
+const heroSwap = $('#heroSwap');
 const hero = createHero(glCanvas, {
   onProgress: (slug, f) => {
     if (!firstReady) $('#loaderPct').textContent = String(Math.round(f * 100)).padStart(3, '0');
     const c = $(`.pick[data-slug="${slug}"]`); if (c) c.style.setProperty('--load', f.toFixed(3));
+    if (firstReady && slug === pick.slug) { heroSwap.style.setProperty('--load', f.toFixed(3)); setText($('b', heroSwap), pct(f)); }
   },
   onReady: (slug) => {
-    $$('.pick').forEach((c) => c.classList.remove('loading'));
+    swapping(false);
     drawPlan(); updateHeroMeta();
     document.body.dataset.hero = slug;                         // (tools wait for this: the model is in and warm)
     (window.requestIdleCallback || setTimeout)(loadWorkImgs, { timeout: 1500 });
     if (!firstReady) { firstReady = true; finishLoading(); }
-    if (autoBuild) { autoBuild = false; const top = heroSec.offsetTop, len = heroSec.offsetHeight - innerHeight; lenis.scrollTo(top + len * 0.085, { duration: 2.4 }); }
+    if (autoBuild) {                                           // (not when the visitor has scrolled on meanwhile)
+      autoBuild = false; const top = heroSec.offsetTop, len = heroSec.offsetHeight - innerHeight;
+      if (scrollY < top + len * 0.08) lenis.scrollTo(top + len * 0.085, { duration: 2.4 });
+    }
+    // the other buildings' files come into the browser's cache while the page rests: a change of building took ~10 s on a phone
+    if (!navigator.connection?.saveData) setTimeout(() => (window.requestIdleCallback || setTimeout)(() => hero.prefetch(PICKS.map((m) => m.slug)), { timeout: 4000 }), 3000);
   },
 });
 hero.load(pick.slug);
+// while another building loads: the old one leaves the sheet at once and the new one's name and progress stand under
+// the title (before, a visitor who scrolled on meanwhile was shown the building he had just left)
+function pct(f) { const n = Math.round(f * 100); return lang === 'fa' ? FA_DIG(n) + '٪' : n + '%'; }
+function swapping(on) {
+  heroSec.classList.toggle('swap', on);
+  if (!on) { $$('.pick').forEach((c) => c.classList.toggle('loading', false)); return; }
+  $('span', heroSwap).textContent = pick.p ? t(pick.p.title) : pick.slug;
+  heroSwap.style.setProperty('--load', 0); setText($('b', heroSwap), pct(0));
+}
 const planTitle = (m) => {
   const n = m.p ? m.p.title : { en: m.slug, fa: m.slug };
   return { en: ['TYPICAL FLOOR PLAN', `${n.en.toUpperCase()} — SCALE 1:${m.scale}`], fa: ['پلان طبقه‌ی تیپ', `${n.fa} — مقیاس ۱:${FA_DIG(m.scale)}`] };
@@ -187,7 +203,7 @@ function drawPlan() {
   buildPlan(planSvg, hero.plan, hero.projector(), { lang, title: planTitle(m) });
 }
 function updateHeroMeta() {
-  const m = PICKS.find((x) => x.slug === hero.slug) || pick, i = PICKS.indexOf(m);
+  const m = (!heroSec.classList.contains('swap') && PICKS.find((x) => x.slug === hero.slug)) || pick, i = PICKS.indexOf(m);
   const by = m.p ? UI[lang].by[m.p.designer] : '';
   $('#heroFig').textContent = `FIG. ${String(i + 1).padStart(2, '0')} — ${m.p ? t(m.p.title) : m.slug}${by ? ' · ' + by : ''}`;
   $('#heroOpen').setAttribute('href', `#/work/${m.slug}`);
@@ -220,10 +236,16 @@ $('#pickRow').addEventListener('click', (e) => {
   pick = m;
   const q = new URLSearchParams(location.search); q.set('m', m.slug); history.replaceState(null, '', '?' + q + location.hash);
   $$('.pick').forEach((x) => x.classList.toggle('on', x === c));
+  const row = $('#pickRow'), d = c.getBoundingClientRect(), r = row.getBoundingClientRect();   // phones: the picked card whole on the screen
+  if (row.scrollWidth > row.clientWidth + 4) row.scrollBy({ left: d.left + d.width / 2 - r.left - r.width / 2, behavior: 'smooth' });
   autoBuild = true;
   if (hero.slug === m.slug && !hero.loading) { hero.load(m.slug); return; }
   c.classList.add('loading'); c.style.setProperty('--load', 0);
-  hero.load(m.slug);
+  swapping(true); updateHeroMeta();
+  hero.load(m.slug).catch(() => {                              // no connection: back to the building that is there
+    if (pick !== m) return;
+    pick = PICKS.find((x) => x.slug === hero.slug) || pick; autoBuild = false; swapping(false); updateHeroMeta();
+  });
 });
 $('#heroAgain').addEventListener('click', (e) => { e.preventDefault(); lenis.scrollTo(0, { duration: 2.2 }); });
 let introDone = false;
@@ -235,7 +257,6 @@ function finishLoading() {
 }
 const stagesEl = $$('.hero-stages li');
 const seg = (p, r) => clamp((p - r[0]) / (r[1] - r[0]));
-const titleLines = $$('.hero-title .line > *'), titleHint = $('.hero-title .hint'), pickEl = $('#heroPick');
 const heroEl = { level: $('.hero-level'), stages: $('.hero-stages'), lvl: $('#lvl'), flr: $('#flr'), pin: $('.hero-pin'),
   ruler: $('#rulerFill'), scale: $('#scale'), end: $('.hero-end') };
 let heroKey = '';
@@ -251,11 +272,9 @@ function heroUpdate(y, vh) {
   if (key === heroKey && !layoutDirty) return;               // nothing moved: no style writes at all
   heroKey = key;
   const show = (a, b, c, d) => clamp((p - a) / (b - a)) * (1 - clamp((p - c) / (d - c)));
-  // 1 — the slogan alone, then it leaves line by line
-  if (introDone) titleLines.forEach((l, i) => { l.style.transform = `translateY(${(-115 * clamp((p - TL.title[0] - i * 0.012) / 0.035)).toFixed(1)}%)`; });
-  titleHint.style.opacity = 1 - clamp(p / 0.012);
-  const pk = 1 - clamp(p / 0.018);
-  pickEl.style.opacity = pk; pickEl.style.visibility = pk > 0.01 ? 'visible' : 'hidden';
+  // 1 — the slogan and the picker, alone; past a small scroll they leave, on their own clock (main.css .built): tied to the
+  // scroll, a finger that stopped there left half a headline standing
+  heroEl.pin.classList.toggle('built', p > TL.title[0]);
   // 2 — the plan draws itself (SVG); 3 — the 3-D scene takes over
   planSvg.style.setProperty('--p', p.toFixed(4));
   planSvg.style.opacity = 1 - seg(p, TL.svgOut);

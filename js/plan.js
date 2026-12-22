@@ -137,8 +137,10 @@ export function buildPlan(svg, plan, P, { lang = 'en', title } = {}) {
   const t1 = title?.[lang]?.[0] || (lang === 'fa' ? 'پلان طبقه‌ی تیپ' : 'TYPICAL FLOOR PLAN');
   const t2 = title?.[lang]?.[1] || (lang === 'fa' ? 'برج پرستار — مقیاس ۱:۲۰۰' : 'PARASTAR TOWER — SCALE 1:200');
   const rtl = lang === 'fa';
-  const ax0 = rtl ? Math.min(W - 24, bb.x + bb.width) : tx;
-  fade(el('text', { x: f1(ax0), y: f1(ty), class: 'ttl', 'text-anchor': rtl ? 'end' : 'start' }, gT), 0.196, 0.012).textContent = t1;
-  draw(el('path', { d: path(rtl ? [[ax0, ty + 9], [ax0 - 230, ty + 9]] : [[ax0, ty + 9], [ax0 + 230, ty + 9]]) }, gT), 0.198, 0.012);
-  fade(el('text', { x: f1(ax0), y: f1(ty + 26), class: 'sub', 'text-anchor': rtl ? 'end' : 'start' }, gT), 0.202, 0.012).textContent = t2;
+  // Persian: from the right edge — on a phone from the left one, the scale stands on the right there. (The page is
+  // rtl, so "start" is the text's right end; with "end" on the right the line ran out of the sheet)
+  const flip = rtl && W > 800, ax0 = flip ? Math.min(W - 24, bb.x + bb.width) : tx, anchor = rtl && !flip ? 'end' : 'start';
+  fade(el('text', { x: f1(ax0), y: f1(ty), class: 'ttl', 'text-anchor': anchor }, gT), 0.196, 0.012).textContent = t1;
+  draw(el('path', { d: path(flip ? [[ax0, ty + 9], [ax0 - 230, ty + 9]] : [[ax0, ty + 9], [ax0 + 230, ty + 9]]) }, gT), 0.198, 0.012);
+  fade(el('text', { x: f1(ax0), y: f1(ty + 26), class: 'sub', 'text-anchor': anchor }, gT), 0.202, 0.012).textContent = t2;
 }

@@ -60,7 +60,9 @@ html[lang=fa] .mono{font-family:var(--f-fa);letter-spacing:0;font-size:12px}
 .wipe.out{visibility:visible;clip-path:inset(0 0 100% 0);transition:clip-path .5s cubic-bezier(.7,0,.3,1)}
 @media (max-width:800px),(max-height:520px) and (orientation:landscape){.scrim{display:block;position:fixed;top:0;left:0;right:0;height:calc(var(--sat) + 96px);z-index:49;pointer-events:none;background:linear-gradient(rgba(11,11,11,.86),rgba(11,11,11,.55) 50%,rgba(11,11,11,0));transition:opacity .5s}.on-hero .scrim{opacity:0}}
 .topbar{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:max(18px,var(--sat)) var(--pad) 18px;mix-blend-mode:difference}
-.wordmark{font-size:19px;letter-spacing:-.02em;font-weight:300}
+/* over the hero plain: "difference" on a mid-tone sky is a mid-tone too (brown on blue by day); the sky is darkened behind it (.hero-vignette) */
+.on-hero .topbar{mix-blend-mode:normal}
+.wordmark{direction:ltr;unicode-bidi:isolate;font-size:19px;letter-spacing:-.02em;font-weight:300}
 .wordmark b{font-weight:600}.wordmark sup{font-size:9px;margin-left:2px;font-weight:400}
 .sheet{color:var(--grey);position:absolute;left:50%;transform:translateX(-50%)}
 .sheet #sheetNo{color:var(--bone)}
@@ -120,7 +122,7 @@ html[lang=fa] .sec-title{letter-spacing:0;line-height:1.15;font-weight:500}
 .hero-pin{position:sticky;top:0;height:100vh;overflow:hidden}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hero-pin{--day:0}
-.hero-vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(270deg,rgba(11,11,11,calc(.66 * var(--day))),transparent 40%),linear-gradient(0deg,rgba(11,11,11,calc(.55 * var(--day))),transparent 24%),radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(11,11,11,.8))}
+.hero-vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,11,11,calc(.3 + .42 * var(--day))),rgba(11,11,11,calc(.16 + .2 * var(--day))) 70px,transparent 170px),linear-gradient(270deg,rgba(11,11,11,calc(.66 * var(--day))),transparent 40%),linear-gradient(0deg,rgba(11,11,11,calc(.55 * var(--day))),transparent 24%),radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(11,11,11,.8))}
 .hero-stages,.hero-level,.hero-fig,.hero-scale{text-shadow:0 1px 14px rgba(0,0,0,.35)}
 .hero-stages::before{content:"";position:absolute;inset:-18px -18px -14px;border-radius:2px;z-index:-1;background:rgba(11,11,11,calc(.5 * var(--day)));backdrop-filter:blur(calc(10px * var(--day)))}
 .hero-title{position:absolute;left:0;right:0;top:43%;transform:translateY(-50%);text-align:center;pointer-events:none}
@@ -140,8 +142,23 @@ body.ready .hero-title .line:nth-child(2)>*{transition-delay:.12s}
 .hero-level .unit{color:var(--grey);margin-left:6px}
 .hero-level .flr{display:block;margin-top:14px;color:var(--grey)}.hero-level .flr i{font-style:normal;color:var(--bone)}
 #gl{opacity:0}
-.hero-title.live .line>*{transition:none}
 .hero-title .hint{transition:opacity .3s}
+/* scrolled on (main.js: .built on the pin): the slogan leaves line by line, the picker fades. h1 goes hidden after it:
+   the swash of the serif B reached out of its line's mask and stayed on the sheet as a red dash */
+.hero-title.live .line>*{transition-duration:.75s}
+body.ready .built .hero-title.live .line>*{transform:translateY(-118%)}
+.hero-title h1{transition:visibility 0s}
+.built .hero-title h1{visibility:hidden;transition:visibility 0s .75s}
+.built .hero-title .hint,.swap .hero-title .hint{opacity:0}
+.hero-pick{transition:opacity .35s,visibility 0s}
+.built .hero-pick{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+/* another building is on its way: its name and progress, where the hint stands; the old one is off the sheet */
+.hero-swap{position:absolute;left:0;right:0;bottom:0;margin:0;display:flex;justify-content:center;gap:14px;color:var(--bone);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.hero-swap b{font-weight:400;color:var(--brick-2);min-width:4ch;text-align:start}
+.hero-swap i{position:absolute;left:calc(50% - 90px);bottom:-16px;width:180px;height:1px;background:linear-gradient(90deg,var(--brick) calc(var(--load,0) * 100%),var(--hair) 0)}
+html[dir=rtl] .hero-swap i{transform:scaleX(-1)}
+.swap .hero-swap{opacity:1;visibility:visible;transition:opacity .3s}
+.swap .hero-plan,.swap #gl,.swap .hero-level{opacity:0!important}
 /* 2-D plan drawing (see js/plan.js) */
 .hero-plan{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;--p:0}
 .hero-plan .d{fill:none;stroke-dasharray:1 2;stroke-dashoffset:calc(1 - clamp(0, (var(--p) - var(--t0)) / var(--dt), 1))}
@@ -845,7 +862,7 @@ html[dir=rtl] .lt-ui{background:radial-gradient(ellipse 62% 58% at 100% 0%,rgba(
   /* hero — top: level (left) and scale (right) under the bar; bottom, upwards: figure line, a horizontal
      ruler of the build, the current stage (or, at the end, the two actions); the picker on the first screen */
   .hero-pin{--frame-t:150;--frame-b:150}
-  .hero-vignette{background:linear-gradient(0deg,rgba(11,11,11,calc(.42 + .45 * var(--day))),transparent 36%),linear-gradient(180deg,rgba(11,11,11,.5),transparent 22%),radial-gradient(130% 80% at 50% 45%,transparent 60%,rgba(11,11,11,.7))}
+  .hero-vignette{background:linear-gradient(0deg,rgba(11,11,11,calc(.42 + .45 * var(--day))),transparent 36%),linear-gradient(180deg,rgba(11,11,11,calc(.58 + .24 * var(--day))),rgba(11,11,11,calc(.42 + .24 * var(--day))) calc(var(--sat) + 70px),transparent calc(var(--sat) + 190px)),radial-gradient(130% 80% at 50% 45%,transparent 60%,rgba(11,11,11,.7))}
   .hero-title{top:40%}
   .hero-title .hint{margin-top:26px}
   .hero-level{top:calc(var(--sat) + var(--pad) + 58px);transform:none}
@@ -871,7 +888,10 @@ html[dir=rtl] .lt-ui{background:radial-gradient(ellipse 62% 58% at 100% 0%,rgba(
   .hero-end{position:absolute;left:0;right:0;bottom:42px;gap:10px}
   .hero-end a{flex:1;text-align:center;padding:14px 10px;border-radius:40px;border:1px solid rgba(236,232,224,.5);background:rgba(11,11,11,.62)}
   .hero-end .hero-open{background:var(--bone);color:var(--ink);border-color:var(--bone)}
-  .hero-pin.end .hero-stages{visibility:hidden}
+  /* the stage's name and the two buttons share one place: one goes before the other comes */
+  .hero-end{transition:opacity .28s}.hero-end.show{transition-duration:.6s}
+  .hero-stages{transition:visibility 0s .28s}
+  .hero-pin.end .hero-stages{visibility:hidden;transition:none}
   .hero-pick{bottom:calc(var(--pad) + var(--vvb) + var(--sab) + 40px)}
   .pick-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;margin:0 calc(-1 * var(--pad));padding:0 var(--pad);scroll-padding:0 var(--pad);scrollbar-width:none}
   .pick-row::-webkit-scrollbar{display:none}
@@ -965,6 +985,7 @@ html[dir=rtl] .lt-ui{background:radial-gradient(ellipse 62% 58% at 100% 0%,rgba(
 
 /* phones on their side: little height */
 @media (max-height:520px) and (orientation:landscape){
+  .hero-swap i{bottom:-10px}
   .hero-stages{top:auto;bottom:calc(var(--pad) + var(--vvb) + 30px);transform:none;width:min(300px,38vw)}
   .hero-stages::before{display:none}
   .hero-stages li{border:0;padding:0}

@@ -19,12 +19,13 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const TL = {
-  title: [0.012, 0.06], plan: [0.05, 0.215], poche: [0.195, 0.235], svgOut: [0.245, 0.275],
+  title: [0.014, 0.06], plan: [0.05, 0.215], poche: [0.195, 0.235], svgOut: [0.245, 0.275],
   tilt: [0.25, 0.37], ground: [0.275, 0.335], extrude: [0.315, 0.37], floors: [0.37, 0.555],
   ctx: [0.3, 0.42], matter: [0.56, 0.655], life: [0.6, 0.66], morning: [0.665, 0.735],
   dusk: [0.77, 0.815], night: [0.815, 0.86], rain: [0.87, 0.93],
 };
-export const STAGES = [0.05, 0.25, 0.37, 0.56, 0.665, 0.77, 0.87];
+// where the stage's name changes: with the picture (the light turns ~0.015-0.02 after its segment starts, it eases in)
+export const STAGES = [0.05, 0.25, 0.37, 0.56, 0.684, 0.792, 0.888];
 
 // ---------------------------------------------------------------- per-model setup
 // mat: layer → [colour, roughness, kind] (kind: metal | stone) — Rhino display colours are not the design,
@@ -42,6 +43,7 @@ export const MODELS = {
     mat: { '10-2': [0xefece6, 0.86], expose: [0xdcd9d2, 0.84], Default: [0x575550, 0.7], flashing: [0x9a9893, 0.45, 'metal'],
       DIVAR_POSHTI: [0xcdc9c2, 0.88], loole_2: [0x6e1e1a, 0.5, 'metal'] },
     hood: 0xb7b3ab,
+    fog: 1.4,                                       // (small building, seen from 4.5 radii: the fog began in front of it)
     world: 'city', city: { seed: 3, step: 21, h: [7, 19], tall: 0.03, trees: 0.75 },
     lamp: { z: 14.2, step: 12 }, up: { n: 2, angle: 0.5 },
     cam: { flip: true, tilt: [-0.95, 0.98, 1.7], rise: [-0.7, 1.1, 1.5], show: [-0.48, 1.2, 1.32],
@@ -54,7 +56,10 @@ export const MODELS = {
     world: 'sea', ground: 0x9a9175, fog: 2.2,
     lamp: { z: 58, step: 18 }, up: { n: 3, angle: 0.5, i: 380 },
     cam: { tilt: [-0.9, 0.95, 1.7], rise: [-0.62, 1.08, 1.12], show: [-0.42, 1.16, 1.0],
-      street: [[-0.55, 1.0, 26], [-0.27, 0.96, 15], [0.1, 0.9, 7]] },
+      street: [[-0.55, 1.0, 26], [-0.27, 0.96, 15], [0.1, 0.9, 7]],
+      // a phone's tall frame: 140 m of hotel seen square on is a thin strip. From the air along the coast it fills it,
+      // and the camera stays up longer (fill, and a street view's middle number: closer than the whole outline, low wings may run out of the frame)
+      port: { fill: 1.2, tilt: [-1.05, 0.95, 1.7], rise: [-1.0, 1.0], show: [-1.0, 1.08], street: [[-0.94, 1.25, 78], [-0.8, 1.42, 40], [-0.66, 1.5, 13]] } },
   },
 };
 
@@ -129,7 +134,7 @@ const SKY_FN = `
   float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
   vec3 skyCol(vec3 d){
     float h = d.y;
-    vec3 c = h > 0.0 ? mix(uHor, uTop, pow(h, 0.5)) : mix(uHor, uBot, pow(-h, 0.35));
+    vec3 c = h > 0.0 ? mix(uHor, uTop, pow(h, 0.5)) : mix(uHor, uBot, pow(max(-h - 0.06, 0.0), 0.35));
     float s = max(dot(d, normalize(uSun)), 0.0);
     c += uSunCol * (pow(s, 1400.0) * 9.0 + pow(s, 12.0) * 0.35 + pow(s, 3.0) * 0.12) * uSunAmt;
     if (h > 0.0 && uCloud > 0.0) {
@@ -152,7 +157,7 @@ const SKY_FS = `${SKY_FN} varying vec3 vDir;
     #include <colorspace_fragment>
   }`;
 
-// Catmull-Rom through camera keys [az, polar, dist, tx, ty, tz]; a key equal to its neighbour is a hold
+// Catmull-Rom through camera keys [az, polar, dist, tx, ty, tz, extra]; a key equal to its neighbour is a hold
 function interpKeys(keys, p) {
   if (p <= keys[0].p) return keys[0].v.slice();
   const L = keys.length - 1;
@@ -168,6 +173,18 @@ function interpKeys(keys, p) {
     return (2 * t3 - 3 * t2 + 1) * v1 + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * v2 + (t3 - t2) * m2;
   });
 }
+// one component, without overshoot (monotone cubic): the eye height, so the camera comes down to the street and stays
+// above it (interpolating the angle and the distance took it up to 3 m under the ground between two street views)
+function interpMono(keys, p, get) {
+  const L = keys.length - 1;
+  if (p <= keys[0].p) return get(keys[0]);
+  if (p >= keys[L].p) return get(keys[L]);
+  let i = 0; while (keys[i + 1].p <= p) i++;
+  const sl = (j) => (j < 0 || j >= L ? 0 : (get(keys[j + 1]) - get(keys[j])) / (keys[j + 1].p - keys[j].p));
+  const tan = (j) => { const a = sl(j - 1), b = sl(j); return a * b <= 0 ? 0 : 2 * a * b / (a + b); };
+  const h = keys[i + 1].p - keys[i].p, t = (p - keys[i].p) / h, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * get(keys[i]) + (t3 - 2 * t2 + t) * tan(i) * h + (-2 * t3 + 3 * t2) * get(keys[i + 1]) + (t3 - t2) * tan(i + 1) * h;
+}
 function poseCamera(cam, v) {
   const [az, polar, dist, tx, ty, tz] = v;
   cam.position.set(tx + dist * Math.sin(polar) * Math.sin(az), ty + dist * Math.cos(polar), tz + dist * Math.sin(polar) * Math.cos(az));
@@ -178,6 +195,7 @@ function poseCamera(cam, v) {
 }
 
 export function createHero(canvas, { onProgress, onReady } = {}) {
+  const FOV = 32, SHOW = 0.655;                   // the lens (landscape); where the building stands finished
   const WARM_AT = 0.9;                            // loader: download up to 90 %, then the warm-up
   const Q = new URLSearchParams(location.search);
   // a phone / small tablet: a lighter shadow map and a governor that steps in sooner (the render is the same)
@@ -208,7 +226,7 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
   sky.renderOrder = -1; sky.frustumCulled = false;
   root.add(sky);
 
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 4000);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 4000);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x1a1a1a, 0.55);
   const sun = new THREE.DirectionalLight(0xfff1e0, 2.8);
   sun.castShadow = true; sun.shadow.mapSize.setScalar(PHONE ? 2048 : 4096); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2;
@@ -559,8 +577,13 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
           float foam = (1.0 - smoothstep(0.0, 4.0, uSeaZ - vWP.z + sin(vWP.x * 0.21 + uTime * 0.9) * 0.9)) * (0.55 + 0.45 * sin(vWP.x * 0.9 + uTime * 1.3));
           c = mix(c, vec3(0.9, 0.92, 0.93) * (0.25 + 0.75 * uLight), clamp(foam, 0.0, 1.0) * 0.7);
           if (any(isnan(c)) || any(isinf(c))) c = body;
-          gl_FragColor = vec4(mix(uGhost, c, uReal), 1.0);
-          #include <fog_fragment>
+          c = mix(uGhost, c, uReal);
+          #ifndef USE_FOG
+            float fogNear = 1e5, fogFar = 2e5, vFogDepth = 0.0; vec3 fogColor = uHor;
+          #endif
+          float sg = max(dot(normalize(vec3(-V.x, 0.0, -V.z)), normalize(uSun)), 0.0);
+          vec3 hz = fogColor + uSunCol * (pow(sg, 12.0) * 0.35 + pow(sg, 3.0) * 0.12) * uSunAmt;
+          gl_FragColor = vec4(mix(c, hz, smoothstep(fogNear, fogFar, vFogDepth)), 1.0);
         }`,
     });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 4500), m);
@@ -670,7 +693,7 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     const box = new THREE.Box3();
     st.bands.slice(1).forEach((b) => box.expandByObject(b));
     const size = box.getSize(new THREE.Vector3());
-    box.getCenter(st.center); st.H = box.max.y; st.R = size.length() * 0.5; st.Wd = Math.hypot(size.x, size.z) * 0.92;
+    box.getCenter(st.center); st.box = box.clone(); st.H = box.max.y; st.R = size.length() * 0.5; st.Wd = Math.hypot(size.x, size.z) * 0.92;
     U.uFloorH.value = pl.floor_h || 3.5; U.uL0.value = pl.levels[0];
 
     // ground: a big plane under the site
@@ -734,7 +757,8 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
       st.ctxMats.push(sand.material); st.wetMeshes.push(sand); st.extras.add(sand);
       const plot = raster(st.ctxGroup.children.filter((o) => /^ctx_(plot|site)_|JADVAL/.test(o.name)), 3);
       const avoid = (x, z, r) => z - r < M.seaZ + 70 || (x + r > podium.min.x - 30 && x - r < podium.max.x + 30 && z - r < podium.max.z + 30 && z + r > podium.min.z - 30) ||
-        (z + r > zFront && Math.abs(x - cx) < 200) || onStreet(x, z) || plot(x, z);
+        (z + r > zFront && Math.abs(x - cx) < 200) || onStreet(x, z) || plot(x, z) ||
+        (Math.atan2(x + r - cx, z + r - st.center.z) > -1.15 && x < cx && z > podium.max.z && Math.hypot(x - cx, z - st.center.z) < 430);   // a phone's view
       st.city = makeCity({ seed: 11, step: 17, h: [3.5, 10], tall: 0, trees: 0.35 }, avoid, { ext: [-520, 520, -60, 420], tones: [0xf1eee8, 0xe8e2d6, 0xf4f1ea, 0xd9cfbd, 0xece6da] });
       let s2 = 5; const rnd = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
       const palms = [];
@@ -760,14 +784,13 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
 
   function buildKeys() {
     if (!S) return;
-    const M = S.M.cam, fl = M.flip ? -1 : 1;
-    const narrow = camera.aspect < 1 ? Math.min(1.9, 1 / camera.aspect) : 1;
-    const nd = lerp(1, narrow, 0.62);
-    const b = S.plan.bbox, fov = THREE.MathUtils.degToRad(camera.fov / 2), tn = Math.tan(fov);
+    const M = S.M.cam, fl = M.flip ? -1 : 1, land = camera.aspect >= 1;
+    // a tall screen sees only half as much across: a wider lens there, so the camera need not go twice as far away
+    camera.fov = FOV + (land ? 0 : 15 * clamp01((1 - camera.aspect) / 0.54));
+    const b = S.plan.bbox, tn = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tn0 = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const mg = Math.max(4.5, 0.32 * Math.max(b[2] - b[0], b[3] - b[1]));
     const x0 = b[0] - mg, x1 = b[2] + mg, z0 = b[1] - mg, z1 = b[3] + mg * (M.flip ? 1.0 : 1.4);
     const ex = x1 - x0, ez = z1 - z0;
-    const land = camera.aspect >= 1;
     // portrait (phones): the page's read-outs take a band at the top and the bottom (--frame-t / -b on the pin,
     // px): the drawing fits between them, and every view is centred between them (a lens shift).
     // landscape, mid-size screens: the stage list takes the right side (--frame-r): everything shifts left
@@ -778,19 +801,55 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     const along = land ? ez : ex, across = land ? ex : ez;
     const PLAN_D = Math.max(along / 2 / (tn * (w - fR) / h), across / 2 / (tn * hA / h)) * 1.14 + S.plan.plan_y;
     const cx = S.center.x, cz = S.center.z, H = S.H;
-    const k0 = [az0, 0.0005, PLAN_D, pcx, 0, pcz];
+    // a key: [azimuth, polar, distance, target x y z, extra]. extra = how much farther the camera stands than on a desk:
+    // the fog is laid out for the desk's distances and moves back by it (frame()). Without it a phone, twice as far away,
+    // saw the low buildings through the whole fog: black in the studio light, washed out by day (the user's iPhone, 2026-12-22)
+    const k0 = [az0, 0.0005, PLAN_D, pcx, 0, pcz, land ? 0 : Math.max(0, PLAN_D - S.R * 2)];
     S.planKey = k0;
-    const fit = Math.max(H * 0.56 / tn, S.Wd * 0.5 / (tn * Math.min(camera.aspect, 1.6)) * 1.05) * nd;
-    // eye-level (or drone) views: choose the polar angle that puts the camera camY metres above the ground
-    const street = ([az, f, camY, tyF = 0.5]) => { const d = fit * f, ty = H * tyF; return [az * fl, Math.acos(THREE.MathUtils.clamp((camY - ty) / d, -0.99, 0.99)), d, cx, ty, cz + 2]; };
+    const tiltD = Math.max(S.R * M.tilt[2], 36);
+    const fit = Math.max(H * 0.56 / tn0, S.Wd * 0.5 / (tn0 * Math.min(Math.max(camera.aspect, 1), 1.6)) * 1.05);
+    let tilt, rise, show, street;
+    if (land) {
+      tilt = [M.tilt[0] * fl, M.tilt[1], tiltD, cx, Math.min(5, H * 0.2), cz, 0];
+      rise = [M.rise[0] * fl, M.rise[1], fit * M.rise[2], cx, H * 0.48, cz, 0];
+      show = [M.show[0] * fl, M.show[1], fit * M.show[2], cx, H * 0.5, cz, 0];
+      // eye-level (or drone) views: choose the polar angle that puts the camera camY metres above the ground
+      street = M.street.map(([az, f, camY, tyF = 0.5]) => { const d = fit * f, ty = H * tyF; return [az * fl, Math.acos(THREE.MathUtils.clamp((camY - ty) / d, -0.99, 0.99)), d, cx, ty, cz + 2, 0]; });
+    } else {
+      // portrait: the building as large as the free band takes it. Each view is framed on the box as it is seen from
+      // there (not on a formula for its width): target and distance are stepped until its outline fills the band
+      const P = { ...M, ...(M.port || {}) };
+      const c = [], bx = S.box, X = tn * camera.aspect * 0.87, Y = tn * hA / h * 0.94;
+      for (let i = 0; i < 8; i++) c.push([i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : 0, i & 4 ? bx.max.z : bx.min.z]);
+      const frameOn = (az, polar, camY, ref, k = 1, top = bx.max.y) => {
+        for (let i = 0; i < 8; i++) c[i][1] = i & 2 ? top : 0;
+        let d = S.R * 4, T = [cx, H * 0.5, cz], po = polar;
+        for (let n = 0; n < 24; n++) {
+          if (camY !== undefined) po = Math.acos(THREE.MathUtils.clamp((camY - T[1]) / d, -0.99, 0.99));
+          const sp = Math.sin(po), cp = Math.cos(po), sa = Math.sin(az), ca = Math.cos(az);
+          const f = [sp * sa, cp, sp * ca], r = [ca, 0, -sa], u = [-cp * sa, sp, -cp * ca];     // towards the camera, right, up
+          let l = 9, rr = -9, bt = 9, tp = -9;
+          for (const q of c) {
+            const e = [q[0] - T[0], q[1] - T[1], q[2] - T[2]], dot = (m) => e[0] * m[0] + e[1] * m[1] + e[2] * m[2];
+            const z = Math.max(d - dot(f), d * 0.12), px = dot(r) / z, py = dot(u) / z;
+            l = Math.min(l, px); rr = Math.max(rr, px); bt = Math.min(bt, py); tp = Math.max(tp, py);
+          }
+          const mx = (l + rr) / 2 * d, my = (bt + tp) / 2 * d;
+          T = [T[0] + r[0] * mx + u[0] * my, T[1] + u[1] * my, T[2] + r[2] * mx + u[2] * my];
+          d *= lerp(1, Math.max((rr - l) / 2 / X, (tp - bt) / 2 / Y), 0.8);
+        }
+        d *= k;
+        if (camY !== undefined) po = Math.acos(THREE.MathUtils.clamp((camY - T[1]) / d, -0.99, 0.99));
+        return [az, po, d, ...T, d - ref];
+      };
+      tilt = frameOn(P.tilt[0] * fl, P.tilt[1], undefined, tiltD, 1 / (P.fill || 1), S.levels[1]);   // (only the ground floor stands yet)
+      rise = frameOn(P.rise[0] * fl, P.rise[1], undefined, fit * M.rise[2], 1.08 / (P.fill || 1));
+      show = frameOn(P.show[0] * fl, P.show[1], undefined, fit * M.show[2], 1.03 / (P.fill || 1));
+      street = P.street.map(([az, fill, camY], i) => frameOn(az * fl, 0, camY, fit * M.street[i][1], M.port ? 1 / fill : [1.05, 1.02, 1][i]));
+    }
     S.keys = [
-      { p: 0, v: k0 }, { p: TL.tilt[0], v: k0 },
-      { p: TL.tilt[1], v: [M.tilt[0] * fl, M.tilt[1], Math.max(S.R * M.tilt[2], 36) * nd, cx, Math.min(5, H * 0.2), cz] },
-      { p: TL.floors[1], v: [M.rise[0] * fl, M.rise[1], fit * M.rise[2], cx, H * 0.48, cz] },
-      { p: 0.655, v: [M.show[0] * fl, M.show[1], fit * M.show[2], cx, H * 0.5, cz] },
-      { p: 0.765, v: street(M.street[0]) },
-      { p: 0.865, v: street(M.street[1]) },
-      { p: 1.0, v: street(M.street[2]) },
+      { p: 0, v: k0 }, { p: TL.tilt[0], v: k0 }, { p: TL.tilt[1], v: tilt }, { p: TL.floors[1], v: rise },
+      { p: SHOW, v: show }, { p: 0.765, v: street[0] }, { p: 0.865, v: street[1] }, { p: 1.0, v: street[2] },
     ];
   }
 
@@ -806,6 +865,12 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     ]);
     cache[slug].catch(() => { delete cache[slug]; });
     return cache[slug];
+  }
+  // the building files of the others, into the browser's cache only (nothing is kept here: phone memory), one after the other
+  let fetched = false;
+  async function prefetch(slugs) {
+    if (fetched) return; fetched = true;
+    for (const s of slugs) if (!cache[s]) { try { await (await fetch(heroUrl(s, 'glb'), { priority: 'low' })).arrayBuffer(); } catch (e) { return; } }
   }
   function load(slug) {
     const my = ++token;
@@ -1023,7 +1088,12 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
   function frame() {
     const time = clock.getElapsedTime();
     const { bands, levels, N, H, plan } = S;
-    poseCamera(camera, interpKeys(S.keys, p));
+    const v = interpKeys(S.keys, p);
+    if (p > SHOW) {                                  // down to the street: the eye's height leads, the angle follows
+      const eye = interpMono(S.keys, p, ({ v: k }) => k[4] + k[2] * Math.cos(k[1]));
+      v[1] = Math.acos(THREE.MathUtils.clamp((eye - v[4]) / v[2], -0.99, 0.99));
+    }
+    poseCamera(camera, v);
     sky.position.copy(camera.position);
     U.uTime.value = skyU.uTime.value = time;
 
@@ -1072,7 +1142,7 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     skyU.uSun.value.copy(st.sunDir); skyU.uSunCol.value.copy(st.sunCol); skyU.uSunAmt.value = st.sunAmt; skyU.uFlash.value = flash;
     skyU.uCloud.value = st.cloud; skyU.uCloudCol.value.copy(st.cloudCol); skyU.uCloudShade.value.copy(st.cloudShade);
     const fogK = S.R * (S.M.fog || 1) * lerp(1, 0.8, tR);
-    scene.fog.color.copy(st.hor); scene.fog.near = fogK * st.fogN; scene.fog.far = fogK * st.fogF;
+    scene.fog.color.copy(st.hor); scene.fog.near = fogK * st.fogN + v[6]; scene.fog.far = fogK * st.fogF + v[6];
     sun.color.copy(st.sunCol); sun.intensity = st.sunI;
     sun.position.copy(S.center).addScaledVector(st.sunDir, S.R * 3.2 + 80); sun.target.position.set(S.center.x, 0, S.center.z);
     hemi.color.copy(st.hemiSky); hemi.groundColor.copy(st.hemiGnd); hemi.intensity = st.hemiI + flash * 2.2;
@@ -1114,7 +1184,7 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     rain.visible = tR > 0.01;
     if (rain.visible) {
       const ru = rain.material.uniforms; ru.uTime.value = time; ru.uAmt.value = tR;
-      ru.uOrigin.value.lerpVectors(camera.position, S.center, 0.3); ru.uOrigin.value.y = 0;
+      ru.uOrigin.value.lerpVectors(camera.position, S.center, Math.min(0.3, 44 / v[2])); ru.uOrigin.value.y = 0;   // (near the camera: far away it is a snowstorm)
     }
 
     // --- environment: studio room for the drawing / clay stages, then the live sky + city
@@ -1190,7 +1260,7 @@ export function createHero(canvas, { onProgress, onReady } = {}) {
     get plan() { return S ? S.plan : null; },
     get slug() { return S ? S.slug : null; },
     get loading() { return loading; },
-    projector, resize, park,
+    projector, resize, park, prefetch,
     get parked() { return parked; },
   };
 }

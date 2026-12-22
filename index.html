@@ -14,7 +14,7 @@
 <!-- fonts do not block the first paint (the loader covers the swap; the layout is re-measured when they arrive) -->
 <link rel="preload" as="style" href="vendor/fonts/fonts.css?v=e6e776b5" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="vendor/fonts/fonts.css?v=e6e776b5"></noscript>
-<link rel="stylesheet" href="css/main.css?v=9eeddcfc">
+<link rel="stylesheet" href="css/main.css?v=7414e5e4">
 <script type="importmap">
 {"imports":{"three":"./vendor/three-0.170.0/build/three.module.js",
 "three/addons/":"./vendor/three-0.170.0/examples/jsm/"}}
@@ -38,9 +38,9 @@
 <link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/math/SimplexNoise.js">
 <link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js">
 <link rel="modulepreload" href="vendor/three-0.170.0/examples/jsm/shaders/OutputShader.js">
-<link rel="modulepreload" href="js/main.js?v=95a6065e">
-<link rel="modulepreload" href="js/hero.js?v=2d9074ed">
-<link rel="modulepreload" href="js/plan.js?v=6b01c9b3">
+<link rel="modulepreload" href="js/main.js?v=7217d041">
+<link rel="modulepreload" href="js/hero.js?v=7b1bcb9d">
+<link rel="modulepreload" href="js/plan.js?v=f62d565a">
 <link rel="modulepreload" href="js/book.js?v=32915d56">
 <link rel="modulepreload" href="js/light.js?v=b90485c6">
 <script defer src="vendor/lenis-1.1.13/lenis.min.js"></script>
@@ -103,6 +103,7 @@
     <div class="hero-title">
       <h1><span class="line"><span data-i18n="slogan1">Drawn in Iran.</span></span><span class="line"><em data-i18n="slogan2">Built for the World.</em></span></h1>
       <p class="mono hint"><span data-i18n="scroll">SCROLL TO BUILD</span> <i class="arrow">↓</i></p>
+      <p class="mono hero-swap" id="heroSwap" role="status"><span></span><b>0%</b><i></i></p>
     </div>
 
     <div class="hero-level mono"><small data-i18n="level">LEVEL</small><b id="lvl">+0.00</b><span class="unit">m</span><span class="flr"><span data-i18n="floor">FLOOR</span> <i id="flr">00 / 15</i></span></div>
@@ -291,6 +292,6 @@
 </div>
 
 <div class="toast mono" id="toast"></div>
-<script type="module" src="js/main.js?v=95a6065e"></script>
+<script type="module" src="js/main.js?v=7217d041"></script>
 </body>
 </html>
